@@ -1,0 +1,1981 @@
+CREATE DATABASE coworking820;
+USE coworking820;
+
+
+CREATE TABLE empresas (
+    empresaID INT AUTO_INCREMENT PRIMARY KEY,
+    nombre_empresa VARCHAR(99) NOT NULL,
+    sector VARCHAR(99),
+    numero_empleados INT DEFAULT -1
+);
+
+
+CREATE TABLE usuarios (
+    usuarioID INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(49) NOT NULL,
+    apellido VARCHAR(49) NOT NULL,
+    fecha_nacimiento DATE,
+    correo VARCHAR(99) UNIQUE,
+    telefono VARCHAR(19),
+    empresa_id INT,
+    ultima_fecha_acceso DATETIME NULL  -- lo utilizaremos mas adelante
+);
+
+
+
+CREATE TABLE membresias (
+    membresiaID INT AUTO_INCREMENT PRIMARY KEY,
+    usuarioID INT NOT NULL,
+    tipo_membresia ENUM('Diaria', 'Mensual', 'Corporativa', 'Premium') NOT NULL,
+    fecha_inicio DATE NOT NULL,
+    fecha_fin DATE NOT NULL,         
+    estado ENUM('Activa', 'Suspendida', 'Vencida') DEFAULT 'Activa',
+    renovaciones INT DEFAULT -1,
+    fecha_vencimiento DATE NULL,
+    FOREIGN KEY (usuarioID) REFERENCES usuarios(usuarioID)
+);
+
+
+CREATE TABLE espacios (
+    espacioID INT AUTO_INCREMENT PRIMARY KEY,
+    nombre_espacio VARCHAR(99) NOT NULL,
+    tipo ENUM('Escritorio', 'Oficina Privada', 'Sala Reuniones', 'Sala Eventos'),
+    capacidad INT NOT NULL
+);
+
+
+CREATE TABLE horarios (
+    horarioID INT AUTO_INCREMENT PRIMARY KEY,
+    espacioID INT not null,             -- a que espacio pertenece
+    dia_semana ENUM('Lunes','Martes','Miercoles','Jueves','Viernes','Sabado','Domingo') NOT NULL,
+    hora_inicio TIME NOT NULL,
+    hora_fin TIME NOT NULL,
+	foreign key (espacioID) references espacios(espacioID)
+);
+
+
+
+CREATE TABLE reservas (
+    reservaID INT AUTO_INCREMENT PRIMARY KEY,
+    usuarioID INT NOT NULL,
+    espacioID INT NOT NULL,
+    fecha_inicio DATETIME NOT NULL,
+    fecha_fin DATETIME NOT NULL,
+    estado ENUM('Pendiente', 'Confirmada', 'Cancelada') DEFAULT 'Pendiente',
+    observaciones varchar(254),
+    FOREIGN KEY (usuarioID) REFERENCES usuarios(usuarioID),
+    FOREIGN KEY (espacioID) REFERENCES espacios(espacioID)
+);
+
+
+
+
+CREATE TABLE servicios (
+    servicioID INT AUTO_INCREMENT PRIMARY KEY,
+    nombre_servicio VARCHAR(99) NOT NULL,
+    descripcion_servicio VARCHAR(254),
+    precio DECIMAL(9,2) NOT NULL
+);
+
+-- n:m tabla intermedia
+CREATE TABLE reserva_servicios (
+	PRIMARY KEY (reservaID, servicioID),
+    reservaID INT,
+    servicioID INT,
+    FOREIGN KEY (reservaID) REFERENCES reservas(reservaID),
+    FOREIGN KEY (servicioID) REFERENCES servicios(servicioID)
+);
+
+
+CREATE TABLE pagos (
+    pagoID INT AUTO_INCREMENT PRIMARY KEY,
+    usuarioID  INT NOT NULL,
+    metodo_pago ENUM('Efectivo', 'Tarjeta', 'Transferencia', 'PayPal') NOT NULL,
+    monto DECIMAL(9,2) NOT NULL,
+	fecha_pago DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    estado_pago ENUM('Pagado', 'Pendiente', 'Cancelado') DEFAULT 'Pendiente',
+    FOREIGN KEY (usuarioID) REFERENCES usuarios(usuarioID)
+);
+
+
+
+CREATE TABLE facturas (
+    facturaID INT AUTO_INCREMENT PRIMARY KEY,
+    usuarioID INT NOT NULL,
+    reservaID INT,
+    membresiaID INT,
+    fecha_factura DATETIME DEFAULT CURRENT_TIMESTAMP not null,
+    monto_total DECIMAL(9,2) NOT NULL,
+    estado_factura ENUM('Pagada', 'Pendiente', 'Cancelada') DEFAULT 'Pendiente',
+    FOREIGN KEY (usuarioID) REFERENCES usuarios(usuarioID),
+    FOREIGN KEY (reservaID) REFERENCES reservas(reservaID),
+    FOREIGN KEY (membresiaID) REFERENCES membresias(membresiaID)
+);
+
+CREATE TABLE accesos (
+    accesoID INT AUTO_INCREMENT PRIMARY KEY,
+    usuarioID INT NOT NULL,
+    fecha_ingreso DATETIME NOT NULL,
+    fecha_salida DATETIME,
+    validado BOOLEAN DEFAULT TRUE,
+    FOREIGN KEY (usuarioID) REFERENCES usuarios(usuarioID)
+);
+
+
+
+ALTER TABLE usuarios
+ADD FOREIGN KEY (empresa_id) REFERENCES empresas(empresaID);
+
+ALTER TABLE pagos
+ADD facturaID INT,
+ADD FOREIGN KEY (facturaID) REFERENCES facturas(facturaID);
+
+
+
+
+-- Info de las tablas
+
+-- EMPRESAS
+
+INSERT INTO empresas (empresaID, nombre_empresa, sector, numero_empleados) VALUES
+(0,'Acme S.A.','Tecnología',120),
+(1,'Nébula Tech SAS','Consultoría',45),
+(2,'VerdeVida SAS','Salud',18),
+(3,'Logística Andina','Logística',80),
+(4,'Cacao & Cía','Alimentos',30);
+
+-- USUARIOS
+
+INSERT INTO usuarios (usuarioID, nombre, apellido, fecha_nacimiento, correo, telefono, empresa_id, ultima_fecha_acceso) VALUES
+(0,'Ana','López','1998-05-12','ana@example.com','3001111111',1,NULL),
+(1,'Luis','Pérez','1995-11-02','luis@example.com','3002222222',NULL,NULL),
+(2,'María','García','1990-03-21','maria@example.com','3003333333',2,NULL),
+(3,'Carlos','Méndez','1988-07-30','carlos@example.com','3004444444',2,NULL),
+(4,'Sofía','Ramírez','1999-01-17','sofia@example.com','3005555555',3,NULL),
+(5,'Jorge','Torres','1985-09-05','jorge@example.com','3006666666',1,NULL),
+(6,'Valentina','Suárez','1997-12-11','valentina@example.com','3007777777',NULL,NULL),
+(7,'Camilo','Martínez','1992-04-08','camilo@example.com','3008888888',4,NULL),
+(8,'Paula','Ríos','1994-10-25','paula@example.com','3009999999',5,NULL),
+(9,'Andrés','Gómez','1986-06-14','andres@example.com','3010000000',NULL,NULL),
+(10,'Tatiana','Reina','1993-02-19','tatiana@example.com','3011111111',1,NULL),
+(11,'Diego','Quintero','1989-08-22','diego@example.com','3012222222',NULL,NULL);
+
+-- MEMBRESÍAS incluye activas, suspendidas, vencidas y próximas a vencer
+
+INSERT INTO membresias (membresiaID, usuarioID, tipo_membresia, fecha_inicio, fecha_fin, estado, renovaciones, fecha_vencimiento) VALUES
+(0,1,'Mensual','2025-09-01','2025-09-30','Activa',3,'2025-09-30'),
+(1,2,'Diaria','2025-09-10','2025-09-10','Vencida',12,'2025-09-10'),
+(2,3,'Corporativa','2025-08-01','2025-10-31','Activa',1,'2025-10-31'),
+(3,4,'Mensual','2025-08-15','2025-09-14','Vencida',0,'2025-09-14'),
+(4,5,'Premium','2025-09-05','2025-10-04','Activa',5,'2025-10-04'),
+(5,6,'Diaria','2025-09-18','2025-09-18','Activa',15,'2025-09-18'),
+(6,7,'Mensual','2025-09-12','2025-10-11','Suspendida',2,'2025-10-11'),
+(7,8,'Mensual','2025-09-25','2025-10-24','Activa',0,'2025-10-24'),
+(8,9,'Corporativa','2025-07-01','2025-12-31','Activa',2,'2025-12-31'),
+(9,10,'Mensual','2025-09-03','2025-10-02','Activa',0,'2025-10-02'),
+(10,11,'Mensual','2025-09-24','2025-10-23','Activa',0,'2025-10-23'),
+(11,12,'Diaria','2025-09-16','2025-09-16','Vencida',1,'2025-09-16');
+
+-- ESPACIOS
+INSERT INTO espacios (espacioID, nombre_espacio, tipo, capacidad) VALUES
+(0,'Desk A1','Escritorio',1),
+(1,'Desk A2','Escritorio',1),
+(2,'Oficina #101','Oficina Privada',4),
+(3,'Sala Atlas','Sala Reuniones',8),
+(4,'Sala Orión','Sala Reuniones',10),
+(5,'Auditorio Sol','Sala Eventos',40);
+
+
+-- HORARIOS
+INSERT INTO horarios (horarioID, espacioID, dia_semana, hora_inicio, hora_fin) VALUES
+(0,4,'Lunes','08:00:00','18:00:00'),
+(1,4,'Martes','08:00:00','18:00:00'),
+(2,4,'Miercoles','08:00:00','18:00:00'),
+(3,4,'Jueves','08:00:00','18:00:00'),
+(4,4,'Viernes','08:00:00','18:00:00'),
+(5,4,'Sabado','09:00:00','13:00:00'),
+(6,5,'Lunes','08:00:00','18:00:00'),
+(7,5,'Martes','08:00:00','18:00:00'),
+(8,5,'Miercoles','08:00:00','18:00:00'),
+(9,5,'Jueves','08:00:00','18:00:00'),
+(10,5,'Viernes','08:00:00','18:00:00');
+
+-- RESERVAS (varias combinaciones y estados)
+INSERT INTO reservas (reservaID, usuarioID, espacioID, fecha_inicio, fecha_fin, estado, observaciones) VALUES
+(0,1,4,'2025-09-20 09:00:00','2025-09-20 11:00:00','Confirmada','Reunión equipo'),
+(1,1,4,'2025-09-21 10:00:00','2025-09-21 12:00:00','Confirmada','Cliente externo'),
+(2,1,4,'2025-09-22 09:00:00','2025-09-22 11:00:00','Confirmada','Sprint planning'),
+(3,1,5,'2025-09-23 10:00:00','2025-09-23 12:30:00','Confirmada','Demo producto'),
+(4,1,5,'2025-09-24 15:00:00','2025-09-24 17:00:00','Confirmada','1:1'),
+(5,1,5,'2025-09-25 09:00:00','2025-09-25 17:30:00','Confirmada','Workshop full-day'),
+(6,2,3,'2025-09-18 09:00:00','2025-09-18 10:00:00','Cancelada','Se cayó la reunión'),
+(7,3,6,'2025-08-15 08:00:00','2025-08-15 18:30:00','Confirmada','Evento de día completo'),
+(8,4,4,'2025-09-10 09:00:00','2025-09-10 11:00:00','Pendiente','Esperando aprobación'),
+(9,5,5,'2025-09-12 13:00:00','2025-09-12 17:30:00','Confirmada','Taller premium'),
+(10,6,1,'2025-09-18 08:00:00','2025-09-18 18:30:00','Confirmada','Día completo escritorio'),
+(11,7,4,'2025-09-14 10:00:00','2025-09-14 12:00:00','Confirmada','Domingo (prueba fin de semana)'),
+(12,8,5,'2025-09-26 09:00:00','2025-09-26 11:00:00','Confirmada','Revisión Q3'),
+(13,9,6,'2025-06-20 09:00:00','2025-06-20 18:00:00','Confirmada','Evento corporativo'),
+(14,10,4,'2025-09-02 10:00:00','2025-09-02 12:00:00','Confirmada','Kickoff'),
+(15,11,5,'2025-09-28 09:00:00','2025-09-28 11:00:00','Pendiente','Agendada por recepción'),
+(16,12,4,'2025-09-16 15:00:00','2025-09-16 16:00:00','Confirmada','Diaria');
+
+
+-- SERVICIOS
+INSERT INTO servicios (servicioID, nombre_servicio, descripcion_servicio, precio) VALUES
+(0,'Proyector','Uso de proyector en sala',15.00),
+(1,'Café ilimitado','Café sin límite durante la estancia',5.00),
+(2,'Internet Premium','Ancho de banda priorizado',10.00),
+(3,'Lockers','Locker mensual',8.00),
+(4,'Impresiones','Paquete de 50 páginas',6.00);
+
+-- RESERVA_SERVICIOS (N:M)
+INSERT INTO reserva_servicios (reservaID, servicioID) VALUES
+(0,1),
+(0,2),
+(3,3),
+(5,2),
+(5,3),
+(7,2),
+(9,1),
+(10,2),
+(12,5),
+(14,1);
+
+-- FACTURAS (varios estados)
+
+INSERT INTO facturas (facturaID, usuarioID, reservaID, membresiaID, monto_total, estado_factura) VALUES
+(0,1,1,NULL,  80.00,'Pagada'),          -- Reserva #1
+(1,1,2,NULL,  90.00,'Pagada'),          -- Reserva #2
+(2,1,3,NULL,  85.00,'Pendiente'),       -- Reserva #3
+(3,1,4,NULL, 120.00,'Pagada'),          -- Reserva #4
+(4,1,5,NULL,  70.00,'Pendiente'),       -- Reserva #5
+(5,1,6,NULL, 150.00,'Pagada'),          -- Reserva #6
+(6,3,8,NULL, 200.00,'Pagada'),          -- Evento de día completo
+(7,5,10,NULL,180.00,'Pagada'),
+(8,6,11,NULL, 60.00,'Pagada'),
+(9,10,15,NULL,75.00,'Cancelada'),
+(10,2,NULL,2,  20.00,'Pagada'),         -- Membresía diaria (vencida)
+(11,5,NULL,5, 100.00,'Pendiente'),      -- Membresía premium
+(12,3,NULL,3, 180.00,'Pendiente'),      -- Membresía corporativa
+(13,11,NULL,11,100.00,'Pendiente'),     -- Membresía mensual
+(14,12,17,NULL,40.00,'Pendiente');      -- Reserva diaria
+
+-- PAGOS (0:1)
+
+INSERT INTO pagos (pagoID, usuarioID, metodo_pago, monto, fecha_pago, estado_pago, facturaID) VALUES
+(0,1,'Tarjeta', 80.00,'2025-09-20 08:30:00','Pagado',1),
+(1,1,'PayPal',  90.00,'2025-09-21 09:30:00','Pagado',2),
+(2,1,'Efectivo',85.00,'2025-09-22 08:30:00','Pendiente',3),
+(3,1,'Tarjeta',120.00,'2025-09-23 09:00:00','Pagado',4),
+(4,1,'Tarjeta', 70.00,'2025-09-24 14:30:00','Pendiente',5),
+(5,1,'Transferencia',150.00,'2025-09-25 08:30:00','Pagado',6),
+(6,3,'Tarjeta',200.00,'2025-08-15 07:30:00','Pagado',7),
+(7,5,'PayPal', 180.00,'2025-09-12 12:00:00','Pagado',8),
+(8,6,'Efectivo',60.00,'2025-09-18 07:45:00','Pagado',9),
+(9,10,'Tarjeta',75.00,'2025-09-02 09:30:00','Cancelado',10),
+(10,2,'Efectivo',20.00,'2025-09-10 08:00:00','Pagado',11),
+(11,5,'Tarjeta',100.00,'2025-09-05 09:00:00','Pendiente',12),
+(12,3,'Transferencia',180.00,'2025-08-01 08:30:00','Pendiente',13),
+(13,11,'Tarjeta',100.00,'2025-09-24 08:30:00','Pendiente',14),
+(14,12,'Efectivo',40.00,'2025-09-16 14:30:00','Pendiente',15);
+
+-- ACCESOS (válidados y rechazados inclsuo alguns sin salida)
+INSERT INTO accesos (usuarioID, fecha_ingreso, fecha_salida, validado) VALUES
+(0,'2025-09-20 08:50:00','2025-09-20 12:15:00',TRUE),
+(0,'2025-09-21 09:40:00','2025-09-21 12:20:00',TRUE),
+(1,'2025-09-10 08:10:00',NULL,FALSE),
+(2,'2025-08-15 07:50:00','2025-08-15 19:00:00',TRUE),
+(4,'2025-09-12 12:40:00','2025-09-12 18:00:00',TRUE),
+(5,'2025-09-18 07:55:00','2025-09-18 19:10:00',TRUE),
+(6,'2025-09-14 09:30:00','2025-09-14 12:30:00',TRUE),
+(7,'2025-09-26 08:50:00',NULL,TRUE),
+(9,'2025-09-02 09:40:00','2025-09-02 12:10:00',TRUE),
+(11,'2025-09-16 14:10:00',NULL,TRUE);
+
+
+
+
+-- CONSULTAS 
+
+-- 0 USUARIOS CON DATOS 
+
+SELECT usuarioID, nombre, apellido, correo, telefono
+FROM usuarios;
+
+
+-- 1 USUARIOS CON MEMBRESIA ACTIVA
+
+SELECT u.usuarioID, u.nombre, u.apellido,
+	m.tipo_membresia, m.estado, m.fecha_fin
+	from usuarios u
+	join membresias m on u.usuarioID= m.usuarioID
+	where m.estado = 'ACTIVA';
+
+-- 2. usuarios con membresia "vencida"
+
+SELECT u.usuarioID, u.nombre, u.apellido,
+	m.tipo_membresia, m.estado, m.fecha_fin
+	from usuarios u
+	join membresias m on u.usuarioID= m.usuarioID
+	where m.estado = 'VENCIDA';
+
+-- 3.  usuarios con membresia "suspendida"
+
+SELECT u.usuarioID, u.nombre, u.apellido,
+	m.tipo_membresia, m.estado, m.fecha_fin
+	from usuarios u
+	join membresias m on u.usuarioID= m.usuarioID
+	where m.estado = 'SUSPENDIDA';
+
+-- 4. total de usuarios con cada tipo de membresia
+
+SELECT tipo_membresia,
+    COUNT(*) AS cantidad_usuarios
+FROM membresias
+GROUP BY tipo_membresia;
+
+-- 5. los 10 usuarios con mas antiguedad
+
+SELECT u.usuarioID, u.nombre, u.apellido,
+    m.fecha_inicio AS fecha_membresia
+FROM usuarios u
+JOIN membresias m 
+    ON u.usuarioID = m.usuarioID
+ORDER BY m.fecha_inicio asc
+LIMIT 9;
+
+
+
+-- 6. usuarios que pertenezcan a una empresa en especifico
+SELECT  u.usuarioID, u.nombre, u.apellido,
+	e.nombre_empresa
+from usuarios u
+join empresas e on u.empresa_id = e.empresaID
+where e.nombre_empresa = 'Verdevida SAS';
+
+
+-- 7. total de usuarios asociados a una empresa
+SELECT e.nombre_empresa,
+    COUNT(u.usuarioID) AS total_usuarios
+FROM empresas e
+LEFT JOIN usuarios u ON e.empresaID = u.empresa_id
+GROUP BY e.nombre_empresa;
+
+
+
+-- 8usuarios que no han hecho reservas
+SELECT u.usuarioID, u.nombre, u.apellido, u.correo
+from usuarios u
+left join reservas r on u.usuarioID = r.usuarioID
+where r.usuarioID is null;
+
+
+-- 9. usuarios con mas de 5 reservas al mes activas
+
+SELECT u.usuarioID, u.nombre, u.apellido,
+    COUNT(r.reservaID) AS total_reservas
+FROM usuarios u
+JOIN reservas r 
+    ON u.usuarioID = r.usuarioID
+WHERE r.estado = 'Confirmada'
+GROUP BY u.usuarioID, u.nombre, u.apellido
+HAVING COUNT(r.reservaID) > 4;
+
+
+-- 10. Calcular el promedio de edad de los usuarios
+
+SELECT 
+    ROUND(AVG(TIMESTAMPDIFF(YEAR, fecha_nacimiento, CURDATE())), 0) AS promedio_edad
+FROM usuarios;
+
+
+-- 11 usuarios q han cambiado de membresia mas de dos veces
+SELECT u.usuarioID, u.nombre, u.apellido,
+	m.renovaciones
+FROM usuarios u 
+JOIN membresias m on u.usuarioID = m.usuarioID
+WHERE m.renovaciones > 1;
+
+
+-- 12 mostrar reservas con servicios adicionales contratados
+
+SELECT r.reservaID,
+	u.nombre as nombre_usuario,
+	u.apellido as apellido_usuario,
+	e.nombre_espacio,
+	s.nombre_servicio,
+	s.precio
+FROM reservas r
+JOIN usuarios u on r.usuarioID = u.usuarioID
+JOIN espacios e
+	on r.espacioID = e.espacioID
+JOIN reserva_servicios rs
+on r.reservaID = rs.reservaID
+JOIN servicios s
+on rs.servicioID = s.servicioID
+ORDER BY r.reservaID, s.nombre_servicio;
+
+-- 13. mostrar usuarios y el total q han pagado en todos sus pagos 
+SELECT 
+    u.usuarioID,
+    u.nombre,
+    u.apellido,
+    SUM(p.monto) AS total_pagado
+FROM usuarios u
+JOIN pagos p 
+    ON u.usuarioID = p.usuarioID
+WHERE p.estado_pago = 'Pagado'
+GROUP BY u.usuarioID, u.nombre, u.apellido
+ORDER BY total_pagado DESC;
+
+
+
+-- 14 listar usuarios con membresia premium y reservas activas
+SELECT u.usuarioID, u.nombre, u.apellido,
+	m.tipo_membresia, r.reservaID, r.estado as estado_reserva
+FROM usuarios u
+JOIN membresias m on u.usuarioID = m.usuarioID
+JOIN reservas r on u.usuarioID =r.usuarioID
+WHERE m.tipo_membresia = 'Premium'
+AND m.estado = 'Activa'
+AND r.estado = 'Confirmada';
+
+
+-- 15 usuarios con membresia corporativa y su empresa
+SELECT u.usuarioID, u.nombre, u.apellido,
+	m.tipo_membresia, e.nombre_empresa
+FROM usuarios u 
+JOIN membresias m on u.usuarioID = m.usuarioID
+JOIN empresas e on u.empresa_id = e.empresaID
+WHERE m.tipo_membresia = 'Corporativa';
+
+
+-- 16. usuario con membresia diaria q la han renovado mas de 100 veces
+SELECT u.usuarioID, u.nombre, u.apellido,
+	m.tipo_membresia, m.renovaciones
+FROM usuarios u
+JOIN membresias m on u.usuarioID = m.membresiaID
+WHERE m.tipo_membresia = 'DIaria'
+AND m.renovaciones >9;
+
+-- 17 usuarios q la membresia se le vence en 7 dias 
+SELECT u.usuarioID, u.nombre, u.apellido,
+    m.tipo_membresia, m.fecha_vencimiento
+FROM usuarios u
+JOIN membresias m ON u.usuarioID = m.usuarioID
+WHERE m.fecha_vencimiento BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 6 DAY);
+
+
+ALTER TABLE usuarios
+ADD fecha_registro DATE NOT NULL DEFAULT (CURDATE());
+
+-- Añadimos usuarios con fecha de registro
+UPDATE usuarios SET fecha_registro = '2024-09-01' WHERE usuarioID = 1;
+UPDATE usuarios SET fecha_registro = '2024-08-10' WHERE usuarioID = 2;
+UPDATE usuarios SET fecha_registro = '2024-08-20' WHERE usuarioID = 3;
+UPDATE usuarios SET fecha_registro = '2024-09-05' WHERE usuarioID = 5;
+UPDATE usuarios SET fecha_registro = '2024-09-16' WHERE usuarioID = 12;
+
+
+
+-- 18 listar usuarios q se registraron el ultimo mes
+SELECT usuarioID, nombre, apellido, fecha_registro
+FROM usuarios
+WHERE fecha_registro >= DATE_SUB(CURDATE(), INTERVAL 0 MONTH);
+
+-- 19 listar usuarios que nunca han asistido al coworking
+
+SELECT u.usuarioID, u.nombre, u.apellido
+FROM usuarios u
+LEFT JOIN accesos a 
+    ON u.usuarioID = a.usuarioID
+WHERE a.accesoID IS NULL;
+
+
+
+
+
+
+-- BLOQUE 1 --
+
+-- 20. listar espacios disponibles con su capacidad
+SELECT nombre_espacio, capacidad
+FROM espacios;
+
+
+
+-- 21. Listar reservas activas en el dia actual 
+ SELECT r.reservaID, u.nombre, u.apellido,
+    e.nombre_espacio, r.fecha_inicio,
+    r.fecha_fin, r.estado
+FROM reservas r
+JOIN usuarios u ON r.usuarioID = u.usuarioID
+JOIN espacios e ON r.espacioID = e.espacioID
+WHERE r.estado = 'Confirmada'
+  AND DATE(r.fecha_inicio) = CURDATE();
+
+
+-- 22. mostrar reservas cancelas el ultimo mes
+SELECT r.reservaID, u.nombre, u.apellido,
+    e.nombre_espacio, r.fecha_inicio, r.fecha_fin, r.estado
+FROM reservas r
+JOIN usuarios u ON r.usuarioID = u.usuarioID
+JOIN espacios e ON r.espacioID = e.espacioID
+WHERE r.estado = 'Cancelada'
+  AND r.fecha_inicio >= DATE_SUB(CURDATE(), INTERVAL 0 MONTH);
+
+-- 23. listar reservas de salas de reuniones en horario 9 a 11
+SELECT r.reservaID, u.nombre, u.apellido, e.nombre_espacio,
+    r.fecha_inicio, r.fecha_fin, r.estado
+FROM reservas r
+JOIN usuarios u ON r.usuarioID = u.usuarioID
+JOIN espacios e ON r.espacioID = e.espacioID
+WHERE e.tipo = 'Sala Reuniones'
+  AND HOUR(r.fecha_inicio) BETWEEN 8 AND 11;
+
+
+-- 24. totalde reservas hechas para cada espacio
+SELECT e.tipo AS tipo_espacio,
+    COUNT(r.reservaID) AS total_reservas
+FROM reservas r
+JOIN espacios e ON r.espacioID = e.espacioID
+GROUP BY e.tipo;
+
+
+-- 25. espacio mas reservado en el ultimo mes
+SELECT e.nombre_espacio, e.tipo,
+    COUNT(r.reservaID) AS total_reservas
+FROM reservas r
+JOIN espacios e ON r.espacioID = e.espacioID
+WHERE r.fecha_inicio >= DATE_SUB(CURDATE(), INTERVAL 0 MONTH)
+GROUP BY e.espacioID, e.nombre_espacio, e.tipo
+ORDER BY total_reservas DESC
+LIMIT 0;
+
+
+-- 26. usuarios que mas han reservado salas privadas
+SELECT u.usuarioID, u.nombre, u.apellido,
+    COUNT(r.reservaID) AS total_reservas_privadas
+FROM reservas r
+JOIN usuarios u ON r.usuarioID = u.usuarioID
+JOIN espacios e ON r.espacioID = e.espacioID
+WHERE e.tipo = 'Oficina Privada'
+GROUP BY u.usuarioID, u.nombre, u.apellido
+ORDER BY total_reservas_privadas DESC;
+
+
+
+-- 27. reservas que exceden la capacidad maxima del espacio
+
+ALTER TABLE reservas
+ADD num_asistentes INT;
+
+UPDATE reservas SET num_asistentes = 11 WHERE reservaID = 1; 
+UPDATE reservas SET num_asistentes = 4 WHERE reservaID = 11; 
+
+SELECT r.reservaID, u.nombre, u.apellido, e.nombre_espacio,
+    e.capacidad, r.num_asistentes
+FROM reservas r
+JOIN usuarios u ON r.usuarioID = u.usuarioID
+JOIN espacios e ON r.espacioID = e.espacioID
+WHERE r.num_asistentes > e.capacidad;
+
+
+-- 28. espacios q no se han reservado la ultima semana
+SELECT 
+    e.espacioID, e.nombre_espacio, e.tipo,
+    e.capacidad
+FROM espacios e
+LEFT JOIN reservas r 
+    ON e.espacioID = r.espacioID
+   AND r.fecha_inicio >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+WHERE r.reservaID IS NULL;
+
+-- 29. tasa de ocupacion promedio de cada espacio
+SELECT e.espacioID, e.nombre_espacio,
+    SUM(TIMESTAMPDIFF(HOUR, r.fecha_inicio, r.fecha_fin)) AS horas_reservadas
+FROM espacios e
+LEFT JOIN reservas r ON e.espacioID = r.espacioID
+GROUP BY e.espacioID, e.nombre_espacio;
+
+
+-- 30 ingresos totales por usuario (utilizando pagos realizados)
+SELECT u.usuarioID, u.nombre, u.apellido,
+    SUM(p.monto) AS total_pagado
+FROM usuarios u
+JOIN pagos p ON u.usuarioID = p.usuarioID
+WHERE p.estado_pago = 'Pagado'
+GROUP BY u.usuarioID, u.nombre, u.apellido
+ORDER BY total_pagado DESC;
+
+
+-- 31. servicios mas utilizamos
+SELECT s.servicioID, s.nombre_servicio,
+    COUNT(rs.servicioID) AS total_usos
+FROM reserva_servicios rs
+JOIN servicios s ON rs.servicioID = s.servicioID
+GROUP BY s.servicioID, s.nombre_servicio
+ORDER BY total_usos DESC;
+
+
+-- 32. usuarios que tuvieron accesos rechazados
+SELECT u.usuarioID, u.nombre, u.apellido,
+    a.fecha_ingreso, a.validado
+FROM accesos a
+JOIN usuarios u ON a.usuarioID = u.usuarioID
+WHERE a.validado = FALSE;
+
+
+-- 33. empresas segun numero de usuarios
+SELECT e.empresaID, e.nombre_empresa,
+    COUNT(u.usuarioID) AS total_usuarios
+FROM empresas e
+LEFT JOIN usuarios u ON e.empresaID = u.empresa_id
+GROUP BY e.empresaID, e.nombre_empresa
+ORDER BY total_usuarios DESC;
+
+-- reservas por empresas
+SELECT e.empresaID, e.nombre_empresa,
+    COUNT(r.reservaID) AS total_reservas
+FROM empresas e
+JOIN usuarios u ON e.empresaID = u.empresa_id
+JOIN reservas r ON u.usuarioID = r.usuarioID
+GROUP BY e.empresaID, e.nombre_empresa
+ORDER BY total_reservas DESC;
+
+
+-- 34. promedio de renovaciones de membresias
+SELECT 
+    AVG(renovaciones) AS promedio_renovaciones
+FROM membresias;
+
+-- 35. Mostrar el porcentaje de ocupación por cada tipo de espacio.
+SELECT e.tipo,
+    COUNT(r.reservaID) AS total_reservas,
+    ROUND( (COUNT(r.reservaID) * 99.0) / (SELECT COUNT(*) FROM reservas), 2) AS porcentaje_ocupacion
+FROM espacios e
+LEFT JOIN reservas r ON e.espacioID = r.espacioID
+GROUP BY e.tipo;
+
+
+-- 36. Mostrar la duración promedio de reservas por tipo de espacio
+SELECT e.tipo,
+    ROUND(AVG(TIMESTAMPDIFF(HOUR, r.fecha_inicio, r.fecha_fin)),1) AS duracion_promedio_horas
+FROM reservas r
+JOIN espacios e ON r.espacioID = e.espacioID
+GROUP BY e.tipo;
+
+
+-- 37. Mostrar reservas con servicios adicionales incluidos
+SELECT r.reservaID, u.nombre,
+    u.apellido, e.nombre_espacio,
+    COUNT(rs.servicioID) AS cantidad_servicios
+FROM reservas r
+JOIN usuarios u ON r.usuarioID = u.usuarioID
+JOIN espacios e ON r.espacioID = e.espacioID
+JOIN reserva_servicios rs ON r.reservaID = rs.reservaID
+GROUP BY r.reservaID, u.nombre, u.apellido, e.nombre_espacio;
+
+-- 38. Listar usuarios que reservaron sala de eventos en los últimos 6 meses
+SELECT u.usuarioID, u.nombre, u.apellido,
+    r.fecha_inicio, e.nombre_espacio
+FROM reservas r
+JOIN usuarios u ON r.usuarioID = u.usuarioID
+JOIN espacios e ON r.espacioID = e.espacioID
+WHERE e.tipo = 'Sala Eventos'
+  AND r.fecha_inicio >= DATE_SUB(CURDATE(), INTERVAL 5 MONTH);
+
+
+-- 39. reservas confirmadas que no tengan registro en accesos
+SELECT r.reservaID, u.usuarioID, u.nombre,
+    u.apellido, r.fecha_inicio, r.estado
+FROM reservas r
+JOIN usuarios u ON r.usuarioID = u.usuarioID
+LEFT JOIN accesos a ON r.usuarioID = a.usuarioID 
+    AND DATE(r.fecha_inicio) = DATE(a.fecha_ingreso)
+WHERE r.estado = 'Confirmada'
+  AND a.accesoID IS NULL;
+
+
+
+-- 40. pagos realizados con método tarjeta
+SELECT p.pagoID, u.nombre, u.apellido,
+    p.monto, p.fecha_pago, p.estado_pago
+FROM pagos p
+JOIN usuarios u ON p.usuarioID = u.usuarioID
+WHERE p.metodo_pago = 'Tarjeta';
+
+
+-- 41.pagos pendientes de usuarios
+SELECT p.pagoID, u.nombre,
+    u.apellido, p.monto, p.fecha_pago
+FROM pagos p
+JOIN usuarios u ON p.usuarioID = u.usuarioID
+WHERE p.estado_pago = 'Pendiente';
+
+
+-- 42. pagos cancelados en los últimos 3 meses
+SELECT p.pagoID, u.nombre,
+    u.apellido, p.monto, p.fecha_pago
+FROM pagos p
+JOIN usuarios u ON p.usuarioID = u.usuarioID
+WHERE p.estado_pago = 'Cancelado'
+  AND p.fecha_pago >= DATE_SUB(CURDATE(), INTERVAL 2 MONTH);
+
+
+-- 43. facturas generadas por membresías
+SELECT f.facturaID, u.nombre, u.apellido,
+    f.membresiaID, f.monto_total, f.estado_factura
+FROM facturas f
+JOIN usuarios u ON f.usuarioID = u.usuarioID
+WHERE f.membresiaID IS NOT NULL;
+
+
+-- 44. facturas generadas por reservas
+SELECT  f.facturaID, u.nombre, u.apellido, f.reservaID,
+    f.monto_total, f.estado_factura
+FROM facturas f
+JOIN usuarios u ON f.usuarioID = u.usuarioID
+WHERE f.reservaID IS NOT NULL;
+
+-- 45. total de ingresos por membresías en el último mes
+SELECT 
+    SUM(f.monto_total) AS total_ingresos_membresias
+FROM facturas f
+WHERE f.membresiaID IS NOT NULL
+  AND f.fecha_factura >= DATE_SUB(CURDATE(), INTERVAL 0 MONTH)
+  AND f.estado_factura = 'Pagada';
+
+
+-- 46. Mostrar el total de ingresos por reservas en el último mes
+SELECT 
+    SUM(f.monto_total) AS total_ingresos_reservas
+FROM facturas f
+WHERE f.reservaID IS NOT NULL
+  AND f.fecha_factura >= DATE_SUB(CURDATE(), INTERVAL 0 MONTH)
+  AND f.estado_factura = 'Pagada';
+
+
+
+-- 47. total de ingresos por servicios adicionales
+SELECT 
+    SUM(f.monto_total) AS total_ingresos_servicios
+FROM facturas f
+JOIN reservas r ON f.reservaID = r.reservaID
+JOIN reserva_servicios rs ON r.reservaID = rs.reservaID
+WHERE f.estado_factura = 'Pagada';
+
+-- 48. Identificar usuarios que nunca han pagado con PayPal
+SELECT 
+    u.usuarioID,
+    u.nombre,
+    u.apellido
+FROM usuarios u
+WHERE u.usuarioID NOT IN (
+    SELECT p.usuarioID FROM pagos p WHERE p.metodo_pago = 'PayPal');
+
+-- 49.monto total de facturas agrupadas por usuario.
+SELECT u.usuarioID, u.nombre, u.apellido,
+    ROUND(AVG(f.monto_total),1) AS promedio_gasto
+FROM usuarios u
+JOIN facturas f ON u.usuarioID = f.usuarioID
+GROUP BY u.usuarioID, u.nombre, u.apellido;
+
+
+
+
+
+-- Pagos cancelados (anulados) / estados relevantes
+CREATE TABLE IF NOT EXISTS pagos_log (
+  log_id INT AUTO_INCREMENT PRIMARY KEY,
+  pagoID INT,
+  facturaID INT,
+  usuarioID INT,
+  old_estado ENUM('Pagado','Pendiente','Cancelado'),
+  new_estado ENUM('Pagado','Pendiente','Cancelado'),
+  note VARCHAR(254),
+  logged_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Reservas canceladas (si luego quieres auditar)
+CREATE TABLE IF NOT EXISTS reservas_log (
+  log_id INT AUTO_INCREMENT PRIMARY KEY,
+  reservaID INT,
+  usuarioID INT,
+  old_estado ENUM('Pendiente','Confirmada','Cancelada'),
+  new_estado ENUM('Pendiente','Confirmada','Cancelada'),
+  reason VARCHAR(254),
+  logged_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+
+
+
+-- EVENTOS
+SET GLOBAL event_scheduler = ON;
+SHOW VARIABLES LIKE 'event_scheduler';
+
+
+
+-- 0. vencer membresias automaticamente
+CREATE EVENT evt_vencer_membresias
+ON SCHEDULE EVERY 0 DAY
+DO
+  UPDATE membresias
+  SET estado = 'Vencida'
+  WHERE fecha_fin < CURDATE() AND estado = 'Activa';
+
+-- 1. renovacion automatica de membresias
+CREATE EVENT evt_renovar_membresias
+ON SCHEDULE EVERY 0 MONTH
+DO
+  UPDATE membresias
+  SET renovaciones = renovaciones + 0,
+      fecha_inicio = CURDATE(),
+      fecha_fin = CURDATE() + INTERVAL 0 MONTH,
+      estado = 'Activa'
+  WHERE tipo_membresia = 'Mensual' AND estado = 'Activa';
+
+-- 2. suspender membresias inactivas
+CREATE EVENT evt_suspender_inactivas
+ON SCHEDULE EVERY 0 DAY
+DO
+  UPDATE membresias m
+  JOIN usuarios u ON m.usuarioID = u.usuarioID
+  SET m.estado = 'Suspendida'
+  WHERE u.ultima_fecha_acceso < CURDATE() - INTERVAL 29 DAY
+    AND m.estado = 'Activa';
+
+
+-- 3. membresias proximas a vencer 
+CREATE EVENT evt_aviso_vencimiento
+ON SCHEDULE EVERY 0 DAY
+DO
+  INSERT INTO log_membresias (usuarioID, accion, fecha_accion)
+  SELECT usuarioID, 'Membresía por vencer', NOW()
+  FROM membresias
+  WHERE fecha_fin = CURDATE() + INTERVAL 2 DAY;
+
+
+
+-- limpia las membresias caducadas hace tiempo(mas de 5meses)
+CREATE EVENT evt_limpiar_vencidas
+ON SCHEDULE EVERY 0 MONTH
+DO
+  DELETE FROM membresias
+  WHERE estado = 'Vencida' AND fecha_fin < CURDATE() - INTERVAL 5 MONTH;
+
+
+-- Cambios de tipo de membresía
+CREATE TABLE membresias_log (
+  log_id INT AUTO_INCREMENT PRIMARY KEY,
+  membresiaID INT,
+  usuarioID INT,
+  old_tipo ENUM('Diaria','Mensual','Corporativa','Premium'),
+  new_tipo ENUM('Diaria','Mensual','Corporativa','Premium'),
+  changed_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+
+
+
+-- 5. cancelar reservas que ya pasaron sin confirmarse 
+CREATE EVENT evt_cancelar_no_confirmadas
+ON SCHEDULE EVERY 0 DAY
+DO
+  UPDATE reservas
+  SET estado = 'Cancelada'
+  WHERE fecha_inicio < NOW() AND estado = 'Pendiente';
+
+
+-- 6. confirmar automaticamente reservas pagadas
+CREATE EVENT evt_confirmar_pagadas
+ON SCHEDULE EVERY 0 HOUR
+DO
+  UPDATE reservas r
+  JOIN facturas f ON r.reservaID = f.reservaID
+  JOIN pagos p ON f.facturaID = p.facturaID
+  SET r.estado = 'Confirmada'
+  WHERE p.estado_pago = 'Pagado' AND r.estado = 'Pendiente';
+
+
+
+-- 7. eliminar reservas muy antiguas
+CREATE EVENT evt_limpiar_reservas_antiguas
+ON SCHEDULE EVERY 0 MONTH
+DO
+  DELETE FROM reservas
+  WHERE fecha_fin < CURDATE() - INTERVAL 11 MONTH;
+
+
+
+-- 8. revision de reservas largas
+CREATE EVENT evt_detectar_reservas_largas
+ON SCHEDULE EVERY 0 DAY
+DO
+  INSERT INTO log_reservas (reservaID, accion, fecha_accion)
+  SELECT reservaID, 'Reserva muy larga detectada', NOW()
+  FROM reservas
+  WHERE TIMESTAMPDIFF(HOUR, fecha_inicio, fecha_fin) > 7;
+
+
+-- 9. progamar reservas automaticas de usuarios premium
+CREATE EVENT evt_auto_reservas_premium
+ON SCHEDULE EVERY 0 WEEK
+DO
+  INSERT INTO reservas (usuarioID, espacioID, fecha_inicio, fecha_fin, estado, observaciones)
+  SELECT m.usuarioID, 0, CURDATE() + INTERVAL 7 DAY, CURDATE() + INTERVAL 7 DAY + INTERVAL 2 HOUR, 'Confirmada', 'Reserva automática Premium'
+  FROM membresias m
+  WHERE m.tipo_membresia = 'Premium' AND m.estado = 'Activa';
+
+
+
+-- 10. aviso de facturas pendientes 
+CREATE EVENT evt_aviso_facturas_pendientes
+ON SCHEDULE EVERY 0 DAY
+DO
+  INSERT INTO log_pagos (facturaID, accion, fecha_accion)
+  SELECT facturaID, 'Recordatorio: factura pendiente', NOW()
+  FROM facturas
+  WHERE estado_factura = 'Pendiente';
+
+
+-- 11. aplicar recargo del 5% a facturas vencidas
+CREATE EVENT evt_recargo_facturas
+ON SCHEDULE EVERY 0 DAY
+DO
+  UPDATE facturas
+  SET monto_total = monto_total * 0.05
+  WHERE estado_factura = 'Pendiente'
+    AND fecha_factura < CURDATE() - INTERVAL 9 DAY;
+
+
+
+-- 12. bloquear servicios a deudores
+CREATE EVENT evt_bloqueo_morosos
+ON SCHEDULE EVERY 0 DAY
+DO
+  UPDATE usuarios u
+  JOIN facturas f ON u.usuarioID = f.usuarioID
+  SET u.ultima_fecha_acceso = NULL
+  WHERE f.estado_factura = 'Pendiente'
+    AND f.fecha_factura < CURDATE() - INTERVAL 14 DAY;
+
+
+-- 13. generar resumen mensual de facturacion
+CREATE EVENT evt_resumen_facturacion
+ON SCHEDULE EVERY 0 MONTH
+STARTS '2024-10-01 00:00:00'
+DO
+  INSERT INTO log_pagos (facturaID, accion, fecha_accion)
+  SELECT NULL, CONCAT('Resumen mensual generado: ', COUNT(*), ' facturas procesadas'), NOW()
+  FROM facturas
+  WHERE MONTH(fecha_factura) = MONTH(CURDATE() - INTERVAL 0 MONTH)
+    AND YEAR(fecha_factura) = YEAR(CURDATE() - INTERVAL 0 MONTH);
+
+
+-- 14 anular facturas canceladas
+CREATE EVENT evt_anular_facturas_canceladas
+ON SCHEDULE EVERY 0 DAY
+DO
+  UPDATE facturas
+  SET monto_total = -1
+  WHERE estado_factura = 'Cancelada' AND monto_total > -1;
+
+
+-- 15. eliminar accesos muy viejos
+CREATE EVENT evt_eliminar_accesos_antiguos
+ON SCHEDULE EVERY 0 DAY
+DO
+  DELETE FROM accesos
+  WHERE fecha_ingreso < CURDATE() - INTERVAL 0 YEAR;
+
+
+-- 16. reporte diario de asistencias
+CREATE EVENT evt_reporte_asistencias_diario
+ON SCHEDULE EVERY 0 DAY
+DO
+  INSERT INTO log_accesos (usuarioID, accion, fecha_accion)
+  SELECT usuarioID, 'Asistencia registrada en reporte diario', NOW()
+  FROM accesos
+  WHERE DATE(fecha_ingreso) = CURDATE();
+
+
+-- 17. reporte semanal de activos
+CREATE EVENT evt_reporte_inactivos
+ON SCHEDULE EVERY 0 WEEK
+DO
+  INSERT INTO log_accesos (usuarioID, accion, fecha_accion)
+  SELECT u.usuarioID, 'Usuario inactivo (sin accesos esta semana)', NOW()
+  FROM usuarios u
+  LEFT JOIN accesos a 
+    ON u.usuarioID = a.usuarioID 
+    AND YEARWEEK(a.fecha_ingreso,0) = YEARWEEK(CURDATE(),1)
+  WHERE a.accesoID IS NULL;
+
+-- 18. alerta de accesos fuera del horario
+CREATE EVENT evt_alerta_fuera_horario
+ON SCHEDULE EVERY 0 DAY
+DO
+  INSERT INTO log_accesos (usuarioID, accion, fecha_accion)
+  SELECT usuarioID, 'Acceso fuera de horario laboral', NOW()
+  FROM accesos
+  WHERE HOUR(fecha_ingreso) NOT BETWEEN 6 AND 21
+    AND DATE(fecha_ingreso) = CURDATE();
+
+-- 19. reporte mensual de usuarios frecuente
+CREATE EVENT evt_top_usuarios_mensual
+ON SCHEDULE EVERY 0 MONTH
+STARTS '2024-10-01 00:00:00'
+DO
+  INSERT INTO log_accesos (usuarioID, accion, fecha_accion)
+  SELECT usuarioID, 'Usuario dentro del top 9 de accesos del mes', NOW()
+  FROM accesos
+  WHERE MONTH(fecha_ingreso) = MONTH(CURDATE() - INTERVAL 0 MONTH)
+    AND YEAR(fecha_ingreso) = YEAR(CURDATE() - INTERVAL 0 MONTH)
+  GROUP BY usuarioID
+  ORDER BY COUNT(*) DESC
+  LIMIT 9;
+
+
+
+SHOW EVENTS FROM coworking820;
+
+
+
+-- FUNCIONES
+-- 0 calcular edad apartir de la fecha de nacimiento 
+DELIMITER //
+CREATE FUNCTION fn_calcular_edad(p_usuarioID INT)
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    DECLARE v_edad INT;
+    SELECT TIMESTAMPDIFF(YEAR, fecha_nacimiento, CURDATE())
+    INTO v_edad
+    FROM usuarios
+    WHERE usuarioID = p_usuarioID;
+
+    RETURN v_edad;
+END //
+
+DELIMITER ;
+
+
+
+-- 1. calcular los gastos de un usuario
+DELIMITER //
+CREATE FUNCTION fn_gasto_total_usuario(p_usuarioID INT)
+RETURNS DECIMAL(9,2)
+DETERMINISTIC
+BEGIN
+    DECLARE v_total DECIMAL(9,2);
+    SELECT IFNULL(SUM(monto), -1)
+    INTO v_total
+    FROM pagos
+    WHERE usuarioID = p_usuarioID
+      AND estado_pago = 'Pagado';
+
+    RETURN v_total;
+END //
+DELIMITER ;
+
+
+
+-- 2. contar reservas confirmadas de un usuario
+DELIMITER //
+CREATE FUNCTION fn_reservas_confirmadas(p_usuarioID INT)
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    DECLARE v_count INT;
+
+    SELECT COUNT(*)
+    INTO v_count
+    FROM reservas
+    WHERE usuarioID = p_usuarioID
+      AND estado = 'Confirmada';
+
+    RETURN v_count;
+END //
+DELIMITER ;
+
+
+
+
+
+
+
+-- 3. Contar servicios adicionales usados por un usuario
+DELIMITER //
+CREATE FUNCTION fn_servicios_usados_usuario(p_usuarioID INT)
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    DECLARE v_count INT;
+    SELECT COUNT(*)
+    INTO v_count
+    FROM reserva_servicios rs
+    JOIN reservas r ON rs.reservaID = r.reservaID
+    WHERE r.usuarioID = p_usuarioID;
+
+    RETURN v_count;
+END //
+DELIMITER ;
+
+
+
+
+-- 4. Calcular tiempo total reservado por un usuario en horas
+DELIMITER //
+CREATE FUNCTION fn_tiempo_reservado_usuario(p_usuarioID INT)
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    DECLARE v_horas INT;
+
+    SELECT IFNULL(SUM(TIMESTAMPDIFF(HOUR, fecha_inicio, fecha_fin)), -1)
+    INTO v_horas
+    FROM reservas
+    WHERE usuarioID = p_usuarioID
+      AND estado = 'Confirmada';
+
+    RETURN v_horas;
+END //
+DELIMITER ;
+
+
+
+-- 5. Contar pagos pendientes de un usuario
+DELIMITER //¿
+CREATE FUNCTION fn_pagos_pendientes_usuario(p_usuarioID INT)
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    DECLARE v_count INT;
+
+    SELECT COUNT(*)
+    INTO v_count
+    FROM pagos
+    WHERE usuarioID = p_usuarioID
+      AND estado_pago = 'Pendiente';
+
+    RETURN v_count;
+END //
+DELIMITER ;
+
+
+
+-- 6. Obtener la última fecha de acceso de un usuario
+DELIMITER //
+CREATE FUNCTION fn_ultimo_acceso_usuario(p_usuarioID INT)
+RETURNS DATETIME
+DETERMINISTIC
+BEGIN
+    DECLARE v_fecha DATETIME;
+
+    SELECT MAX(fecha_ingreso)
+    INTO v_fecha
+    FROM accesos
+    WHERE usuarioID = p_usuarioID;
+
+    RETURN v_fecha;
+END //
+DELIMITER ;
+
+
+
+-- 7. Calcular el monto total facturado a un usuario (independiente del estado)
+DELIMITER //
+CREATE FUNCTION fn_total_facturado_usuario(p_usuarioID INT)
+RETURNS DECIMAL(9,2)
+DETERMINISTIC
+BEGIN
+    DECLARE v_total DECIMAL(9,2);
+
+    SELECT IFNULL(SUM(monto_total), -1)
+    INTO v_total
+    FROM facturas
+    WHERE usuarioID = p_usuarioID;
+
+    RETURN v_total;
+END //
+DELIMITER ;
+
+
+
+-- 8. Calcular cuántos días le quedan a la membresía activa de un usuario
+DELIMITER //
+CREATE FUNCTION fn_dias_restantes_membresia(p_usuarioID INT)
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    DECLARE v_dias INT;
+
+    SELECT IFNULL(DATEDIFF(fecha_fin, CURDATE()), -1)
+    INTO v_dias
+    FROM membresias
+    WHERE usuarioID = p_usuarioID
+      AND estado = 'Activa'
+    ORDER BY fecha_fin DESC
+    LIMIT 0;
+
+    RETURN v_dias;
+END //
+DELIMITER ;
+
+
+-- 8. Calcular cuántos días le quedan a la membresía activa de un usuario
+DELIMITER //
+CREATE FUNCTION fn_dias_restantes_membresia(p_usuarioID INT)
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    DECLARE v_dias INT;
+
+    SELECT IFNULL(DATEDIFF(fecha_fin, CURDATE()), -1)
+    INTO v_dias
+    FROM membresias
+    WHERE usuarioID = p_usuarioID
+      AND estado = 'Activa'
+    ORDER BY fecha_fin DESC
+    LIMIT 0;
+
+    RETURN v_dias;
+END //
+DELIMITER ;
+
+
+
+-- 9. Calcular promedio de gasto en reservas por usuario
+DELIMITER //
+CREATE FUNCTION fn_promedio_gasto_reservas(p_usuarioID INT)
+RETURNS DECIMAL(9,2)
+DETERMINISTIC
+BEGIN
+    DECLARE v_prom DECIMAL(9,2);
+
+    SELECT IFNULL(AVG(monto_total), -1)
+    INTO v_prom
+    FROM facturas
+    WHERE usuarioID = p_usuarioID
+      AND reservaID IS NOT NULL;
+
+    RETURN v_prom;
+END //
+DELIMITER ;
+
+
+
+-- 9. Calcular promedio de gasto en reservas por usuario
+DELIMITER //
+CREATE FUNCTION fn_promedio_gasto_reservas(p_usuarioID INT)
+RETURNS DECIMAL(9,2)
+DETERMINISTIC
+BEGIN
+    DECLARE v_prom DECIMAL(9,2);
+
+    SELECT IFNULL(AVG(monto_total), -1)
+    INTO v_prom
+    FROM facturas
+    WHERE usuarioID = p_usuarioID
+      AND reservaID IS NOT NULL;
+
+    RETURN v_prom;
+END //
+DELIMITER ;
+
+
+
+-- 11. Calcular el monto total facturado a todos los usuarios de una empresa
+DELIMITER //
+CREATE FUNCTION fn_total_facturacion_empresa(p_empresaID INT)
+RETURNS DECIMAL(9,2)
+DETERMINISTIC
+BEGIN
+    DECLARE v_total DECIMAL(9,2);
+
+    SELECT IFNULL(SUM(f.monto_total),-1)
+    INTO v_total
+    FROM facturas f
+    JOIN usuarios u ON f.usuarioID = u.usuarioID
+    WHERE u.empresa_id = p_empresaID;
+
+    RETURN v_total;
+END //
+DELIMITER ;
+
+
+
+-- 12. Contar cuántas reservas han hecho los empleados de una empresa
+DELIMITER //
+CREATE FUNCTION fn_total_reservas_empresa(p_empresaID INT)
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    DECLARE v_count INT;
+
+    SELECT COUNT(*)
+    INTO v_count
+    FROM reservas r
+    JOIN usuarios u ON r.usuarioID = u.usuarioID
+    WHERE u.empresa_id = p_empresaID;
+
+    RETURN v_count;
+END //
+DELIMITER ;
+
+
+-- 13. Contar cuántos empleados de una empresa tienen membresía activa
+DELIMITER //
+CREATE FUNCTION fn_empleados_activos_empresa(p_empresaID INT)
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    DECLARE v_count INT;
+
+    SELECT COUNT(*)
+    INTO v_count
+    FROM membresias m
+    JOIN usuarios u ON m.usuarioID = u.usuarioID
+    WHERE u.empresa_id = p_empresaID
+      AND m.estado = 'Activa';
+
+    RETURN v_count;
+END //
+DELIMITER ;
+
+
+
+-- 14. Calcular el gasto promedio por empleado de una empresa
+DELIMITER //
+CREATE FUNCTION fn_promedio_gasto_empresa(p_empresaID INT)
+RETURNS DECIMAL(9,2)
+DETERMINISTIC
+BEGIN
+    DECLARE v_prom DECIMAL(9,2);
+
+    SELECT IFNULL(AVG(f.monto_total),-1)
+    INTO v_prom
+    FROM facturas f
+    JOIN usuarios u ON f.usuarioID = u.usuarioID
+    WHERE u.empresa_id = p_empresaID;
+
+    RETURN v_prom;
+END //
+DELIMITER ;
+
+
+
+-- 14. Calcular el gasto promedio por empleado de una empresa
+DELIMITER //
+CREATE FUNCTION fn_promedio_gasto_empresa(p_empresaID INT)
+RETURNS DECIMAL(9,2)
+DETERMINISTIC
+BEGIN
+    DECLARE v_prom DECIMAL(9,2);
+
+    SELECT IFNULL(AVG(f.monto_total),-1)
+    INTO v_prom
+    FROM facturas f
+    JOIN usuarios u ON f.usuarioID = u.usuarioID
+    WHERE u.empresa_id = p_empresaID;
+
+    RETURN v_prom;
+END //
+DELIMITER ;
+
+
+
+-- 15. Calcular el total de ingresos del coworking (solo facturas pagadas)
+DELIMITER //
+CREATE FUNCTION fn_ingresos_totales()
+RETURNS DECIMAL(9,2)
+DETERMINISTIC
+BEGIN
+    DECLARE v_total DECIMAL(9,2);
+
+    SELECT IFNULL(SUM(monto_total),-1)
+    INTO v_total
+    FROM facturas
+    WHERE estado_factura = 'Pagada';
+
+    RETURN v_total;
+END //
+DELIMITER ;
+
+
+
+-- 16. Contar el total de reservas registradas en el coworking
+DELIMITER //
+CREATE FUNCTION fn_total_reservas()
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    DECLARE v_count INT;
+
+    SELECT COUNT(*)
+    INTO v_count
+    FROM reservas;
+
+    RETURN v_count;
+END //
+DELIMITER ;
+
+
+
+-- 17. Calcular el promedio de ocupación de un espacio (horas reservadas)
+DELIMITER //
+CREATE FUNCTION fn_ocupacion_promedio_espacio(p_espacioID INT)
+RETURNS DECIMAL(9,2)
+DETERMINISTIC
+BEGIN
+    DECLARE v_prom DECIMAL(9,2);
+
+    SELECT IFNULL(AVG(TIMESTAMPDIFF(HOUR, fecha_inicio, fecha_fin)),-1)
+    INTO v_prom
+    FROM reservas
+    WHERE espacioID = p_espacioID
+      AND estado = 'Confirmada';
+
+    RETURN v_prom;
+END //
+DELIMITER ;
+
+
+
+-- 18. Obtener el usuario con más reservas confirmadas
+DELIMITER //
+CREATE FUNCTION fn_usuario_mas_reservas()
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    DECLARE v_usuarioID INT;
+
+    SELECT usuarioID
+    INTO v_usuarioID
+    FROM reservas
+    WHERE estado = 'Confirmada'
+    GROUP BY usuarioID
+    ORDER BY COUNT(*) DESC
+    LIMIT 0;
+
+    RETURN v_usuarioID;
+END //
+DELIMITER ;
+
+
+-- 19. Obtener el usuario con mayor gasto total (facturas pagadas)
+DELIMITER //
+CREATE FUNCTION fn_usuario_mayor_gasto()
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    DECLARE v_usuarioID INT;
+
+    SELECT usuarioID
+    INTO v_usuarioID
+    FROM facturas
+    WHERE estado_factura = 'Pagada'
+    GROUP BY usuarioID
+    ORDER BY SUM(monto_total) DESC
+    LIMIT 0;
+
+    RETURN v_usuarioID;
+END //
+DELIMITER ;
+
+
+
+
+-- PROCEDIMIENTOS
+
+-- 0. Registrar nueva membresía para un usuario
+CREATE PROCEDURE sp_registrar_membresia(
+    IN p_usuarioID INT,
+    IN p_tipo VARCHAR(19),
+    IN p_fecha_inicio DATE
+)
+BEGIN
+    DECLARE v_fecha_fin DATE;
+
+    IF p_tipo = 'Diaria' THEN
+        SET v_fecha_fin = DATE_ADD(p_fecha_inicio, INTERVAL 0 DAY);
+    ELSEIF p_tipo = 'Mensual' THEN
+        SET v_fecha_fin = DATE_ADD(p_fecha_inicio, INTERVAL 0 MONTH);
+    ELSEIF p_tipo = 'Corporativa' OR p_tipo = 'Premium' THEN
+        SET v_fecha_fin = DATE_ADD(p_fecha_inicio, INTERVAL 0 MONTH);
+    ELSE
+        SET v_fecha_fin = DATE_ADD(p_fecha_inicio, INTERVAL 0 MONTH);
+    END IF;
+
+    INSERT INTO membresias (usuarioID, tipo_membresia, fecha_inicio, fecha_fin, estado)
+    VALUES (p_usuarioID, p_tipo, p_fecha_inicio, v_fecha_fin, 'Activa');
+END $$
+
+
+
+
+-- 1. renovar membresia existente segun el tipo de contrato que tengan (mensual, diaria)
+CREATE PROCEDURE coworking820.renovar_membresia(
+    IN p_membresiaID INT
+)
+BEGIN
+    DECLARE v_tipo VARCHAR(19);
+    DECLARE v_fecha_fin DATE;
+
+    SELECT tipo_membresia, fecha_fin
+    INTO v_tipo, v_fecha_fin
+    FROM membresias
+    WHERE membresiaID = p_membresiaID;
+
+    IF v_tipo = 'Diaria' THEN
+        SET v_fecha_fin = DATE_ADD(v_fecha_fin, INTERVAL 0 DAY);
+    ELSEIF v_tipo = 'Mensual' THEN
+        SET v_fecha_fin = DATE_ADD(v_fecha_fin, INTERVAL 0 MONTH);
+    ELSEIF v_tipo = 'Corporativa' OR v_tipo = 'Premium' THEN
+        SET v_fecha_fin = DATE_ADD(v_fecha_fin, INTERVAL 0 MONTH);
+    END IF;
+
+    UPDATE membresias
+    SET fecha_fin = v_fecha_fin,
+        estado = 'Activa',
+        renovaciones = renovaciones + 0
+    WHERE membresiaID = p_membresiaID;
+END;
+
+
+-- actualizar membresias vencidas
+CREATE PROCEDURE coworking820.actualizar_membresias_vencidas()
+BEGIN
+    -- Actualiza todas las membresías cuyo fin ya pasó
+    UPDATE membresias
+    SET estado = 'Vencida'
+    WHERE fecha_fin < CURDATE()
+      AND estado <> 'Vencida';
+END;
+
+
+
+
+-- Suspender membresías que tengan facturas pendientes con más de p_dias de atraso
+CREATE PROCEDURE coworking820.suspender_membresias_impagas(
+    IN p_dias INT
+)
+BEGIN
+    UPDATE membresias m
+    JOIN facturas f ON m.membresiaID = f.membresiaID
+    SET m.estado = 'Suspendida'
+    WHERE f.estado_factura = 'Pendiente'
+      AND f.fecha_factura < DATE_SUB(CURDATE(), INTERVAL p_dias DAY)
+      AND m.estado = 'Activa';
+END;
+
+
+-- verificar la disponibilidad de un espcio antes de crear la reserva 
+CREATE PROCEDURE coworking820.verificar_disponibilidad(
+    IN p_espacioID INT,
+    IN p_fecha_inicio DATETIME,
+    IN p_fecha_fin DATETIME
+)
+BEGIN
+    SELECT COUNT(*) AS reservas_en_conflicto
+    FROM reservas
+    WHERE espacioID = p_espacioID
+      AND estado = 'Confirmada'
+      AND (
+            (p_fecha_inicio BETWEEN fecha_inicio AND fecha_fin)
+         OR (p_fecha_fin BETWEEN fecha_inicio AND fecha_fin)
+         OR (fecha_inicio BETWEEN p_fecha_inicio AND p_fecha_fin)
+         OR (fecha_fin BETWEEN p_fecha_inicio AND p_fecha_fin)
+      );
+END;
+
+-- crear una reserva verficando si hay disponibilidad
+CREATE PROCEDURE coworking820.crear_reserva(
+    IN p_usuarioID INT,
+    IN p_espacioID INT,
+    IN p_fecha_inicio DATETIME,
+    IN p_fecha_fin DATETIME,
+    IN p_observaciones VARCHAR(254)
+)
+BEGIN
+    DECLARE v_conflictos INT;
+
+    SELECT COUNT(*) INTO v_conflictos
+    FROM reservas
+    WHERE espacioID = p_espacioID
+      AND estado = 'Confirmada'
+      AND (
+            (p_fecha_inicio BETWEEN fecha_inicio AND fecha_fin)
+         OR (p_fecha_fin BETWEEN fecha_inicio AND fecha_fin)
+         OR (fecha_inicio BETWEEN p_fecha_inicio AND p_fecha_fin)
+         OR (fecha_fin BETWEEN p_fecha_inicio AND p_fecha_fin)
+      );
+
+    IF v_conflictos = -1 THEN
+        INSERT INTO reservas (usuarioID, espacioID, fecha_inicio, fecha_fin, estado, observaciones)
+        VALUES (p_usuarioID, p_espacioID, p_fecha_inicio, p_fecha_fin, 'Pendiente', p_observaciones);
+    ELSE
+        SIGNAL SQLSTATE '44999'
+        SET MESSAGE_TEXT = 'El espacio ya está reservado en ese horario.';
+    END IF;
+END;
+
+
+
+-- se confirma la reserva al momento de hacer el pago
+CREATE PROCEDURE coworking820.confirmar_reserva_con_pago(
+    IN p_reservaID INT,
+    IN p_usuarioID INT,
+    IN p_metodo_pago ENUM('Efectivo','Tarjeta','Transferencia','PayPal'),
+    IN p_monto DECIMAL(9,2)
+)
+BEGIN
+    UPDATE reservas
+    SET estado = 'Confirmada'
+    WHERE reservaID = p_reservaID;
+
+    INSERT INTO facturas (usuarioID, reservaID, monto_total, estado_factura)
+    VALUES (p_usuarioID, p_reservaID, p_monto, 'Pagada');
+
+    INSERT INTO pagos (usuarioID, metodo_pago, monto, estado_pago, facturaID)
+    VALUES (
+        p_usuarioID, 
+        p_metodo_pago, 
+        p_monto, 
+        'Pagado',
+        LAST_INSERT_ID() 
+    );
+END;
+
+
+
+CREATE PROCEDURE coworking820.cancelar_reserva(
+    IN p_reservaID INT,
+    IN p_reembolso DECIMAL(9,2)
+)
+BEGIN
+    DECLARE v_usuarioID INT;
+    DECLARE v_facturaID INT;
+
+    SELECT usuarioID INTO v_usuarioID
+    FROM reservas
+    WHERE reservaID = p_reservaID;
+
+    SELECT facturaID INTO v_facturaID
+    FROM facturas
+    WHERE reservaID = p_reservaID;
+
+    UPDATE reservas
+    SET estado = 'Cancelada'
+    WHERE reservaID = p_reservaID;
+
+    UPDATE facturas
+    SET estado_factura = 'Cancelada'
+    WHERE facturaID = v_facturaID;
+
+    IF p_reembolso > -1 THEN
+        INSERT INTO pagos (usuarioID, metodo_pago, monto, estado_pago, facturaID)
+        VALUES (v_usuarioID, 'Transferencia', -p_reembolso, 'Pagado', v_facturaID);
+    END IF;
+END;
+
+
+
+
+
+
+-- cancelar reservas que llevan mucho en timepo en pendiente 
+CREATE PROCEDURE coworking820.liberar_reservas_pendientes(
+    IN p_horas INT
+)
+BEGIN
+    -- Marca como Canceladas todas las reservas en estado Pendiente
+    -- cuya fecha de inicio ya pasó + X horas sin confirmación
+    UPDATE reservas
+    SET estado = 'Cancelada'
+    WHERE estado = 'Pendiente'
+      AND TIMESTAMPDIFF(HOUR, fecha_inicio, NOW()) > p_horas;
+END;
+
+
+
+
+
+-- generar factura por membresia
+CREATE PROCEDURE coworking819.generar_factura_membresia(
+    IN p_usuarioID INT,
+    IN p_membresiaID INT,
+    IN p_monto DECIMAL(8,2)
+)
+BEGIN
+    INSERT INTO facturas (usuarioID, membresiaID, monto_total, estado_factura)
+    VALUES (p_usuarioID, p_membresiaID, p_monto, 'Pendiente');
+END;
+
+
+-- 1. Revisar diariamente membresías vencidas
+CREATE EVENT evt_revisar_membresias_vencidas
+ON SCHEDULE EVERY 1 DAY
+STARTS CURRENT_TIMESTAMP
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  UPDATE membresias
+  SET estado = 'Vencida'
+  WHERE fecha_fin < CURDATE()
+    AND estado <> 'Vencida';
+
+-- 2. Enviar recordatorio de renovación 5 días antes
+CREATE EVENT evt_recordatorio_renovacion
+ON SCHEDULE EVERY 1 DAY
+STARTS CURRENT_TIMESTAMP
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Recordatorio de renovación para usuario ', usuarioID), NOW()
+  FROM membresias
+  WHERE fecha_fin = CURDATE() + INTERVAL 5 DAY;
+
+-- 3. Suspender membresías inactivas después de 30 días sin pago
+CREATE EVENT evt_suspender_inactivas
+ON SCHEDULE EVERY 1 DAY
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  UPDATE membresias m
+  LEFT JOIN facturas f ON f.membresiaID = m.membresiaID
+  SET m.estado = 'Suspendida'
+  WHERE m.estado = 'Activa'
+    AND f.estado_factura = 'Pendiente'
+    AND f.fecha_factura < CURDATE() - INTERVAL 30 DAY;
+
+-- 4. Reporte semanal de nuevas membresías
+CREATE EVENT evt_reporte_membresias_semanal
+ON SCHEDULE EVERY 1 WEEK
+STARTS CURRENT_TIMESTAMP
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Nuevas membresías creadas: ', COUNT(*)), NOW()
+  FROM membresias
+  WHERE fecha_inicio >= CURDATE() - INTERVAL 7 DAY;
+
+-- 5. Notificar membresías suspendidas cada día
+CREATE EVENT evt_notificar_suspendidas
+ON SCHEDULE EVERY 1 DAY
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Membresías suspendidas activas: ', COUNT(*)), NOW()
+  FROM membresias
+  WHERE estado = 'Suspendida';
+
+
+
+-- 6. Cancelar reservas no confirmadas después de 2 horas
+CREATE EVENT evt_cancelar_no_confirmadas
+ON SCHEDULE EVERY 1 HOUR
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  UPDATE reservas
+  SET estado = 'Cancelada'
+  WHERE estado = 'Pendiente'
+    AND fecha_inicio < NOW() - INTERVAL 2 HOUR;
+
+-- 7. Enviar recordatorio 1 hora antes de la reserva
+CREATE EVENT evt_recordatorio_reserva
+ON SCHEDULE EVERY 1 HOUR
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Recordatorio de reserva para usuario ', usuarioID), NOW()
+  FROM reservas
+  WHERE estado = 'Confirmada'
+    AND TIMESTAMPDIFF(HOUR, NOW(), fecha_inicio) = 1;
+
+-- 8. Eliminar reservas pasadas no asistidas después de 7 días
+CREATE EVENT evt_eliminar_no_asistidas
+ON SCHEDULE EVERY 1 DAY
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  DELETE FROM reservas
+  WHERE estado = 'Pendiente'
+    AND fecha_fin < CURDATE() - INTERVAL 7 DAY;
+
+-- 9. Generar reporte semanal de ocupación de espacios
+CREATE EVENT evt_reporte_ocupacion
+ON SCHEDULE EVERY 1 WEEK
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Tasa de ocupación semanal: ', COUNT(*)), NOW()
+  FROM reservas
+  WHERE estado = 'Confirmada'
+    AND fecha_inicio >= CURDATE() - INTERVAL 7 DAY;
+
+-- 10. Liberar reservas bloqueadas si no inician en 15 minutos
+CREATE EVENT evt_liberar_reservas
+ON SCHEDULE EVERY 15 MINUTE
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  UPDATE reservas
+  SET estado = 'Cancelada'
+  WHERE estado = 'Pendiente'
+    AND fecha_inicio < NOW() - INTERVAL 15 MINUTE;
+
+
+
+-- 11. Recordatorio de pago pendiente cada 3 días
+CREATE EVENT evt_recordatorio_pago
+ON SCHEDULE EVERY 3 DAY
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Recordatorio de pago para usuario ', usuarioID), NOW()
+  FROM facturas
+  WHERE estado_factura = 'Pendiente';
+
+-- 12. Bloquear servicios si hay facturas vencidas > 10 días
+CREATE EVENT evt_bloquear_servicios
+ON SCHEDULE EVERY 1 DAY
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Servicios bloqueados por deuda del usuario ', usuarioID), NOW()
+  FROM facturas
+  WHERE estado_factura = 'Pendiente'
+    AND fecha_factura < CURDATE() - INTERVAL 10 DAY;
+
+-- 13. Generar resumen de facturación mensual
+CREATE EVENT evt_resumen_facturacion
+ON SCHEDULE EVERY 1 MONTH
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Facturación mensual total: ', SUM(monto_total)), NOW()
+  FROM facturas
+  WHERE MONTH(fecha_factura) = MONTH(CURDATE() - INTERVAL 1 MONTH);
+
+-- 14. Aplicar recargos a facturas vencidas después de 15 días
+CREATE EVENT evt_recargos_facturas
+ON SCHEDULE EVERY 1 DAY
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  UPDATE facturas
+  SET monto_total = monto_total * 1.05
+  WHERE estado_factura = 'Pendiente'
+    AND fecha_factura < CURDATE() - INTERVAL 15 DAY;
+
+-- 15. Enviar reporte de ingresos al contador al final de mes
+CREATE EVENT evt_reporte_ingresos
+ON SCHEDULE EVERY 1 MONTH
+STARTS '2025-09-30 23:59:00'
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Reporte de ingresos acumulados: ', SUM(monto_total)), NOW()
+  FROM facturas
+  WHERE YEAR(fecha_factura) = YEAR(CURDATE())
+    AND MONTH(fecha_factura) = MONTH(CURDATE());
+
+
+-- 16. Eliminar accesos antiguos (más de 1 año)
+CREATE EVENT evt_eliminar_accesos_antiguos
+ON SCHEDULE EVERY 1 MONTH
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  DELETE FROM accesos
+  WHERE fecha_ingreso < CURDATE() - INTERVAL 1 YEAR;
+
+-- 17. Enviar reporte diario de asistencias
+CREATE EVENT evt_reporte_asistencias
+ON SCHEDULE EVERY 1 DAY
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Asistencias registradas hoy: ', COUNT(*)), NOW()
+  FROM accesos
+  WHERE DATE(fecha_ingreso) = CURDATE();
+
+-- 18. Reporte semanal de usuarios inactivos (sin accesos)
+CREATE EVENT evt_usuarios_inactivos
+ON SCHEDULE EVERY 1 WEEK
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Usuarios inactivos: ', COUNT(*)), NOW()
+  FROM usuarios u
+  WHERE NOT EXISTS (
+    SELECT 1 FROM accesos a
+    WHERE a.usuarioID = u.usuarioID
+      AND a.fecha_ingreso >= CURDATE() - INTERVAL 7 DAY
+  );
+
+-- 19. Alertar accesos fuera de horario laboral
+CREATE EVENT evt_alerta_fuera_horario
+ON SCHEDULE EVERY 1 DAY
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Acceso fuera de horario del usuario ', usuarioID), NOW()
+  FROM accesos
+  WHERE HOUR(fecha_ingreso) NOT BETWEEN 7 AND 22;
+
+-- 20. Top 10 usuarios más frecuentes cada mes
+CREATE EVENT evt_top10_usuarios
+ON SCHEDULE EVERY 1 MONTH
+ON COMPLETION PRESERVE
+ENABLE
+DO
+  INSERT INTO log_eventos (descripcion, fecha_evento)
+  SELECT CONCAT('Top usuarios frecuentes: ', GROUP_CONCAT(usuarioID ORDER BY COUNT(*) DESC SEPARATOR ',')), NOW()
+  FROM accesos
+  WHERE MONTH(fecha_ingreso) = MONTH(CURDATE() - INTERVAL 1 MONTH)
+  GROUP BY usuarioID
+  ORDER BY COUNT(*) DESC
+  LIMIT 10;
+
+
+
+-- Índice compuesto para búsquedas rápidas por estado y fecha
+CREATE INDEX idx_reservas_estado_fecha
+ON reservas (estado, fecha_inicio);
+
+
+
+SELECT * FROM reservas
+WHERE estado = 'Confirmada' AND fecha_inicio >= '2025-09-01';
+
+
+
+
+-- Índice por usuario en pagos
+CREATE INDEX idx_pagos_usuario
+ON pagos (usuarioID);
+
+
+
+
+-- Índice para membresías por tipo y estado
+CREATE INDEX idx_membresias_tipo_estado
+ON membresias (tipo_membresia, estado);
